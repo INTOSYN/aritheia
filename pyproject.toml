@@ -40,7 +40,7 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 [project.urls]
-Homepage = "http://www.aritheia.com/"
+Homepage = "https://www.aritheia.com/"
 Repository = "https://github.com/INTOSYN/aritheia"
 Issues = "https://github.com/INTOSYN/aritheia/issues"
 [project.optional-dependencies]

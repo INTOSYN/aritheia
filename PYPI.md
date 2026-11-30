@@ -8,6 +8,6 @@ Aritheia detects silent numerical errors on accelerators: it checks results agai
 pip install aritheia && aritheia run
 ```
 
-Website: http://www.aritheia.com/
+Website: https://www.aritheia.com/
 
 Source: https://github.com/INTOSYN/aritheia
