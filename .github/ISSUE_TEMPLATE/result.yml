@@ -1,0 +1,49 @@
+name: Report a result
+description: Share what a run found on your accelerator and software stack, clean or not
+title: "[result] <accelerator> / <framework and library versions>"
+labels: ["result"]
+body:
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome
+      options:
+        - No anomaly (exit 0)
+        - Hardware computed wrong (class 1, exit 1)
+        - Software-stack defect (class 2, exit 3)
+        - Source not determined (class 3, exit 1)
+        - Precision differs from the declared type (class 4)
+        - Incomplete (exit 2)
+    validations:
+      required: true
+  - type: input
+    id: accelerator
+    attributes:
+      label: Accelerator
+      description: Model and memory size, as the report prints it
+    validations:
+      required: true
+  - type: textarea
+    id: stack
+    attributes:
+      label: Software stack
+      description: Driver, runtime, vendor libraries, compiler, framework and backend versions
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: aritheia run --profile standard
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary from `aritheia export <folder>`
+      description: Paste the JSON, or attach the file. It contains no file paths, host names or serial numbers.
+      render: json
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
