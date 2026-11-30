@@ -27,7 +27,9 @@ pip install aritheia && aritheia run
 
 exit code 2 表示运行没有完成。多个步骤合并时取最严重的：先 1，再 2，再 3，最后 0。脚本和 CI 可以直接按 exit code 分流。软件栈检查（Apple silicon、TPU、CPU）不会把问题指向硬件。
 
-每次失败都保存在运行目录里，可以用 `aritheia replay` 离线回放，不需要原加速器在场。
+报告里还会出现两种结果。**不判定（not judged）**：某项检查依赖的前提在该平台上不成立时，不下结论并写明原因，exit code 由其余检查决定。**不支持（not supported）**：设备没有的精度路径按不支持报告，不算失败（FP8 需要 compute capability 8.9 及以上，FP4 需要 10.0 及以上）。
+
+每次失败都保存在运行目录里，可以用 `aritheia replay` 离线回放，不需要原加速器在场。用例在受监控的独立子进程中运行：某个用例导致子进程异常终止时，自动跳过并在报告中注明，其余检查照常完成。
 
 ## 适用场景
 
@@ -72,6 +74,24 @@ python -m aritheia doctor
 python -m aritheia run
 ```
 
+### Apple silicon 与 Google TPU
+
+这两个平台上的每次运行都是软件栈检查。Apple silicon 上直接运行 `aritheia run` 即可：没有 NVIDIA GPU 时，它会选 Apple GPU（`mps`）。MLX 和 JAX 是可选后端。
+
+```bash
+# Apple silicon
+aritheia run                                      # 经 PyTorch 在 Apple GPU 上运行 quick profile
+aritheia stack-check --device mps                 # 只运行精确矩阵探针
+pip install "aritheia[mlx]"
+aritheia ops --backend mlx --device gpu           # 经 MLX 做算子检查
+
+# Google TPU
+pip install "aritheia[jax]"
+aritheia ops --backend jax --device tpu           # 经 JAX 做算子检查
+aritheia soak --backend jax --device tpu          # 经 JAX 运行随机精确矩阵乘
+aritheia ops --device tpu                         # 经 PyTorch 的 TPU 后端做同样的算子检查
+```
+
 ### 三个 profile
 
 ```bash
@@ -86,13 +106,23 @@ aritheia run --profile full --device cuda:0
 | standard | 精确探针、5 分钟 soak、默认算子检查 | 实测 8 到 14 分钟 |
 | full | standard 的全部内容，加上舍入和线性代数套件、40 分钟 soak | 实测约 50 分钟 |
 
-每个 profile 写出合并的 `run.json` 和 `run.html`，每一步保留自己的报告。通过表示在这段时间内、在这些路径和形状上没有观察到异常。偶发故障需要更长的运行时间。
+每个 profile 写出合并的 `run.json` 和 `run.html`，每一步保留自己的报告。通过表示在这段时间内、在这些路径和形状上没有观察到异常。偶发故障需要更长的运行时间：以 RTX series GPU 上实测的每分钟约 777 轮计，对每 1,000 轮出现一次的故障，至少查出一次的概率是 quick 0.54、standard 0.98、full 高于 0.9999。
 
 一次运行同时给出性能数据：每条精度路径的峰值吞吐，NVIDIA GPU 上附带功耗、温度和每瓦吞吐。只有这一步的扫描会让加速器满载，时间有固定预算（quick profile 中为 40 秒），显存用量不超过当时空闲显存的 40%。
 
+### 多块 GPU 与更长的运行
+
+```bash
+aritheia check --all-devices                      # 本机每块 NVIDIA GPU，各用一个独立进程
+aritheia check --devices cuda:0,cuda:1 --out runs/two-cards
+aritheia soak --duration 30m --device cuda:0      # 更长的 soak，用来查偶发故障
+aritheia consistency run --devices all --out runs/group            # 同型号 GPU 运行同一组固定计算
+aritheia consistency compare runs/group --out runs/group-report    # 逐位比对；至少需要 3 块 GPU
+```
+
 ## 检查什么
 
-| 命令 | 做什么 |
+| 命令 | 功能 |
 |---|---|
 | `aritheia check` | 68 个精确矩阵探针 × 8 个 seed，覆盖五条精度路径（BF16、FP16、FP32、TF32、FP64）；128 MiB 显存往返；两个原生探针直接执行 BF16 Tensor Core 指令和 FP32 乘加指令，并按执行单元记录覆盖 |
 | `aritheia soak` | 在给定时间内不断生成新的随机精确矩阵乘：边界形状、三类数据、INT8、FP8 和 FP4 路径、峰值吞吐 |
@@ -102,10 +132,11 @@ aritheia run --profile full --device cuda:0
 | `aritheia consistency` | 同型号加速器在没有精确答案的算子上互相比对；这是一致性的证据，不是正确性的证据 |
 | `aritheia stack-check` | 在 CPU、Apple GPU 或 TPU 上运行精确矩阵探针，给出软件栈报告 |
 | `aritheia replay`、`report`、`export` | 离线复核已保存的失败，在终端显示已保存的报告，写出白名单摘要 |
+| `aritheia doctor`、`reference verify` | 检查安装情况（PyTorch、加速器、随包参考值）；校验随包精确参考值的完整性 |
 
 **三层验证。** 每一项检查属于三层之一，每一层有自己的判定标准：
 
-| 层 | 覆盖什么 | 怎么判定 |
+| 层 | 覆盖范围 | 判定方式 |
 |---|---|---|
 | 精确 | 矩阵乘、卷积、归约、数据搬移、类型转换和整数运算；输入经过构造，每个乘积和每个部分和都能精确表示 | 与唯一的精确答案逐位比对；零容差，不管设备按什么顺序求和 |
 | 有界 | 除法、开方、初等函数、归一化、线性方程组、矩阵分解、FFT | 对照由该格式的算术推导出的误差界；不使用经验容差 |
@@ -144,7 +175,11 @@ aritheia ops --plugin my_ops.py --device cuda:0
 
 ## 实测结果
 
-本节的数字都来自我们自己的实测。
+本节的数字都来自我们自己的实测和我们的 BioAgent-DF 论文。
+
+**硬件故障。** 在一块已知有故障的 RTX series GPU（compute capability 8.6）上，quick profile 的 exit code 是 1：soak 801 轮中 190 轮出错，57 个精确探针不符，原生 BF16 探针报异常，全部归为硬件。FP32 和 FP64 一直正确，BF16、FP16、TF32 和 INT8 算错。错误发生在计算单元而非显存，所以 ECC 不会报错；原生探针把故障定位到具体的执行单元。同一台服务器、同一套软件上的正常 GPU 跑了 1,047 轮，没有失败。
+
+BioAgent-DF 论文（arXiv:2611.01527）附录 A 记录了两类这样的故障：Case 1（尺寸依赖型）的大整数调用 8 次中 5 次出错，小尺寸调用全部正确；Case 2（触发范围扩展型）在受测的三种形状上各 8 次调用全部出错。常规指标看不出异常，下游结果却变了：在药物筛选任务里，Case 2 的 8 个故障来源中有 6 个改变了入围名单和检测安排。
 
 **软件库的缺陷，不是 GPU 坏了。** 2026-11-28 直接运行 `pip3 install torch`，装到的是 PyTorch 2.15.0，它自带的 cuBLAS 13.4.1.3 有一个已公开的缺陷：半精度矩阵乘在特定长度下漏算 K 维末尾几项（NVIDIA CUB-6580689）。quick profile 在每块 GPU 上都报出了它，并把查出的算错矩阵乘全部归因到这一缺陷：
 
@@ -155,8 +190,6 @@ aritheia ops --plugin my_ops.py --device cuda:0
 | H200 | 154 秒 | 18/18 | 3 |
 
 只把 cuBLAS 升级（`pip install --no-deps nvidia-cublas==13.4.3.11`）之后，同一块 H200 上同一 profile 的 exit code 变为 0。
-
-**一块有故障的 GPU。** 在一块已知有故障的 RTX series GPU（compute capability 8.6）上，quick profile 的 exit code 是 1：soak 801 轮中 190 轮出错，57 个精确探针不符，原生 BF16 探针报异常，全部归为硬件。FP32 和 FP64 一直正确，BF16、FP16、TF32 和 INT8 算错，原生探针把故障定位到具体的执行单元。同一台服务器、同一套软件上的正常 GPU 跑了 1,047 轮，没有失败。两类硬件故障见 BioAgent-DF 论文（arXiv:2611.01527）附录 A。
 
 **峰值吞吐**，由同一次运行测得（单位 TFLOP/s）：
 
@@ -175,18 +208,20 @@ aritheia ops --plugin my_ops.py --device cuda:0
 
 已测试的硬件：NVIDIA B300、B200、H200、A100、L4、Tesla T10 和 RTX series；Google TPU；Apple silicon。
 
-## 在第三方软件里查出的问题
+## 在 AI Infra 中查出的问题
 
-这些问题都由同一套检查检出。厂商已经知道的，我们没有重复提交；厂商还不知道的，先提交给上游，再公开细节；涉及安全的只走厂商的安全渠道。
+从硬件到数学库、编译器和框架，这些问题都由同一套检查检出。软件问题里，厂商已经知道的，我们没有重复提交；厂商还不知道的，先提交给上游，再公开细节；涉及安全的只走厂商的安全渠道。
 
 | 问题 | 平台 | 状态 |
 |---|---|---|
+| 硬件层面的静默数值错误，分为 Case 1 尺寸依赖型和 Case 2 触发范围扩展型：BF16、FP16、TF32 和 INT8 路径算错，FP32 和 FP64 正确。错误发生在计算单元而非显存，ECC 不会报错；可定位到具体的执行单元 | NVIDIA RTX series | 硬件故障，屏蔽故障执行单元即可修复（内测）；两类故障见 BioAgent-DF 论文附录 A（[arXiv:2611.01527](https://arxiv.org/abs/2611.01527)） |
 | 半精度矩阵乘漏算 K 维末尾几项 | NVIDIA cuBLAS | 厂商已知（CUB-6580689）；cuBLAS 13.1.2、13.4.3、13.6.3 已修复 |
 | `exp` 和 `sigmoid` 精度下降，最大误差 63.52 个最小单位 | Apple MLX | 我们的修复已合并（[ml-explore/mlx#4987](https://github.com/ml-explore/mlx/pull/4987)） |
 | float64 卷积实际按 float32 计算，返回的仍是 float64 数组 | Apple MLX | 已提交，已标记为 bug（[ml-explore/mlx#4988](https://github.com/ml-explore/mlx/issues/4988)） |
 | 复数 `tan` 和 `tanh` 在参数较大时返回 0 或 NaN | Google TPU | 厂商已知（[arXiv:2611.00624](https://arxiv.org/abs/2611.00624)） |
 | float64 矩阵乘丢掉点积里的小项；卷积、complex128 矩阵乘和线性求解同样受影响 | Google TPU | 已提交，并附经真机验证的修复方案（[openxla/xla#54232](https://github.com/openxla/xla/issues/54232)） |
 | 标为 float64 的数组实际是一对 float32：有效位约 49 位，指数范围与 float32 相同（上限 3.4×10³⁸） | Google TPU | 已提交，并附修复方案（[jax-ml/jax#43000](https://github.com/jax-ml/jax/issues/43000)） |
+| 大矩阵乘默认降低精度：FP32 按 BF16 操作数相乘（有效位数 8 位），16 位的有效位数也只有 8 位。小矩阵不受影响，因此小规模测试看不出来 | Google TPU | 平台默认设置，不是缺陷；JAX 中设为 `precision="highest"` 可恢复完整精度，PyTorch 只提供 FP32 的开关 |
 | 一次较长的矩阵乘之后，下一次矩阵乘多算一项 | Apple GPU 上的 PyTorch | 厂商已知（[PyTorch #195163](https://github.com/pytorch/pytorch/issues/195163)） |
 
 ### 路线与合作

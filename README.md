@@ -27,7 +27,9 @@ Every exact probe has a single answer computed on the host, so right and wrong a
 
 Exit code 2 means the run was incomplete. When steps are combined, the most severe code wins: 1, then 2, then 3, then 0. Scripts and CI can act on the exit code directly. A software-stack check (Apple silicon, TPU, CPU) never points to the hardware.
 
-Every failure is saved in the run folder and replays offline, without the accelerator, with `aritheia replay`.
+Two more outcomes appear in a report. **Not judged**: when a check's assumptions do not hold on a platform, it gives no verdict and states why; the exit code comes from the other results. **Not supported**: a precision path the device lacks is reported as such, not as a failure (FP8 needs compute capability 8.9 or newer, FP4 10.0 or newer).
+
+Every failure is saved in the run folder and replays offline, without the accelerator, with `aritheia replay`. Checks run in a supervised child process: a case that terminates it abnormally is skipped and noted in the report, and the rest of the run finishes.
 
 ## Where it applies
 
@@ -72,6 +74,24 @@ python -m aritheia doctor
 python -m aritheia run
 ```
 
+### Apple silicon and Google TPU
+
+On these platforms every run is a software-stack check. On Apple silicon `aritheia run` works as it is: without an NVIDIA GPU it picks the Apple GPU (`mps`). MLX and JAX are optional backends.
+
+```bash
+# Apple silicon
+aritheia run                                      # quick profile on the Apple GPU through PyTorch
+aritheia stack-check --device mps                 # the exact matrix probes only
+pip install "aritheia[mlx]"
+aritheia ops --backend mlx --device gpu           # operator checks through MLX
+
+# Google TPU
+pip install "aritheia[jax]"
+aritheia ops --backend jax --device tpu           # operator checks through JAX
+aritheia soak --backend jax --device tpu          # random exact products through JAX
+aritheia ops --device tpu                         # the same operator checks through PyTorch's TPU backend
+```
+
 ### Three profiles
 
 ```bash
@@ -86,9 +106,19 @@ aritheia run --profile full --device cuda:0
 | standard | exact probes, a 5-minute soak and the default operator checks | measured 8 to 14 minutes |
 | full | standard, plus the rounding and linear-algebra suites and a 40-minute soak | measured about 50 minutes |
 
-Each profile writes a combined `run.json` and `run.html`; every step keeps its own report. A pass means no anomaly was observed on these paths and shapes in this time. Faults that appear rarely need a longer run.
+Each profile writes a combined `run.json` and `run.html`; every step keeps its own report. A pass means no anomaly was observed on these paths and shapes in this time. Faults that appear rarely need a longer run: for a fault that shows up once in 1,000 soak rounds, the chance of meeting it at least once is 0.54 with quick, 0.98 with standard and above 0.9999 with full, at the roughly 777 rounds a minute measured on an RTX series GPU.
 
 One run also returns performance data: peak throughput on every precision path, with power, temperature and throughput per watt on NVIDIA GPUs. This sweep is the only step that loads the accelerator fully, within a fixed time budget (40 seconds in the quick profile) and 40% of the device memory that is free at that moment.
+
+### Several GPUs and longer runs
+
+```bash
+aritheia check --all-devices                      # every NVIDIA GPU in the machine, each in its own process
+aritheia check --devices cuda:0,cuda:1 --out runs/two-cards
+aritheia soak --duration 30m --device cuda:0      # a longer soak for faults that appear rarely
+aritheia consistency run --devices all --out runs/group            # same-model GPUs on one fixed workload
+aritheia consistency compare runs/group --out runs/group-report    # compared bit for bit; needs at least 3 cards
+```
 
 ## What it checks
 
@@ -102,6 +132,7 @@ One run also returns performance data: peak throughput on every precision path, 
 | `aritheia consistency` | same-model accelerators compared with each other on operators that have no exact answer; evidence of agreement, not of correctness |
 | `aritheia stack-check` | the exact matrix probes on a CPU, the Apple GPU or a TPU, as a software-stack report |
 | `aritheia replay`, `report`, `export` | re-check a saved failure offline, show a saved report in the terminal, write a whitelisted summary |
+| `aritheia doctor`, `reference verify` | check the installation (PyTorch, the accelerators, the bundled references); verify the integrity of the bundled exact references |
 
 **Three layers of verification.** Every check belongs to one of three layers, and each layer has its own standard of proof:
 
@@ -144,7 +175,11 @@ A failure is shrunk to a minimal failing shape and its trigger is written out as
 
 ## Measured results
 
-All numbers in this section come from our own runs.
+All numbers in this section come from our own runs and from our BioAgent-DF paper.
+
+**A hardware fault.** On a known-faulty RTX series GPU (compute capability 8.6) the quick profile exits 1: 190 of 801 soak rounds failed, 57 exact probes mismatched and the native BF16 probe reported an anomaly, all attributed to the hardware. FP32 and FP64 stay correct while BF16, FP16, TF32 and INT8 go wrong. The error is in the compute unit, not in memory, so ECC does not report it, and the native probe localises it to a specific execution unit. A healthy GPU in the same server with the same software ran 1,047 rounds with no failure.
+
+Appendix A of the BioAgent-DF paper (arXiv:2611.01527) documents two classes of such faults: in Case 1 (size-dependent) 5 of 8 large-integer calls go wrong while small calls stay correct; in Case 2 (expanded trigger) all 8 calls go wrong in each of the three shapes tested. Standard metrics do not show it, yet downstream results change: in a drug-screening task, the shortlist and the testing decisions changed in 6 of the 8 Case 2 fault sources.
 
 **A library defect, not a faulty GPU.** On 2026-11-28 a plain `pip3 install torch` installed PyTorch 2.15.0 with cuBLAS 13.4.1.3, which carries a published defect: half-precision matrix products drop the last terms of the contraction for certain lengths (NVIDIA CUB-6580689). The quick profile reported it on every card and attributed every wrong product to that defect:
 
@@ -155,8 +190,6 @@ All numbers in this section come from our own runs.
 | H200 | 154 s | 18 of 18 | 3 |
 
 With only cuBLAS upgraded (`pip install --no-deps nvidia-cublas==13.4.3.11`), the same profile exits 0 on the same H200.
-
-**A faulty GPU.** On a known-faulty RTX series GPU (compute capability 8.6) the quick profile exits 1: 190 of 801 soak rounds failed, 57 exact probes mismatched and the native BF16 probe reported an anomaly, all attributed to the hardware. FP32 and FP64 stay correct while BF16, FP16, TF32 and INT8 go wrong, and the native probe localises the fault to a specific execution unit. A healthy GPU in the same server with the same software ran 1,047 rounds with no failure. The two classes of hardware fault are described in Appendix A of the BioAgent-DF paper (arXiv:2611.01527).
 
 **Peak throughput**, measured by the same run (TFLOP/s):
 
@@ -175,18 +208,20 @@ Rates are for an n×n×n matrix product through PyTorch 2.15.0, counting each mu
 
 Tested on: NVIDIA B300, B200, H200, A100, L4, Tesla T10 and RTX series; Google TPU; Apple silicon.
 
-## Findings in third-party software
+## Findings in AI infrastructure
 
-All of these were detected by the same set of checks. Issues the vendor already knows we have not reported again; issues the vendor did not know we report upstream before publishing details; security findings go only through the vendor's security channel.
+From hardware to math libraries, compilers and frameworks, all of these were detected by the same set of checks. Software issues the vendor already knows we have not reported again; issues the vendor did not know we report upstream before publishing details; security findings go only through the vendor's security channel.
 
 | Finding | Platform | Status |
 |---|---|---|
+| Hardware-level silent numerical errors in two classes, Case 1 (size-dependent) and Case 2 (expanded trigger): BF16, FP16, TF32 and INT8 paths go wrong while FP32 and FP64 stay correct. The error is in the compute unit, not in memory, so ECC does not report it; it localises to a specific execution unit | NVIDIA RTX series | Hardware fault, repairable by masking the faulty execution unit (private beta); both cases are in Appendix A of the BioAgent-DF paper ([arXiv:2611.01527](https://arxiv.org/abs/2611.01527)) |
 | Half-precision matrix products drop the last terms of the contraction | NVIDIA cuBLAS | Vendor-known (CUB-6580689); fixed in cuBLAS 13.1.2, 13.4.3 and 13.6.3 |
 | `exp` and `sigmoid` lose accuracy, up to 63.52 units in the last place | Apple MLX | Our fix was merged ([ml-explore/mlx#4987](https://github.com/ml-explore/mlx/pull/4987)) |
 | float64 convolution computes in float32 and still returns a float64 array | Apple MLX | Reported and labelled a bug ([ml-explore/mlx#4988](https://github.com/ml-explore/mlx/issues/4988)) |
 | Complex `tan` and `tanh` return 0 or NaN for large arguments | Google TPU | Vendor-known ([arXiv:2611.00624](https://arxiv.org/abs/2611.00624)) |
 | float64 matrix products drop small terms of the dot product; convolution, complex128 products and linear solves are affected too | Google TPU | Reported with a verified fix ([openxla/xla#54232](https://github.com/openxla/xla/issues/54232)) |
 | Arrays typed float64 behave as a pair of float32 values: about 49 significand bits and the float32 exponent range (up to 3.4×10³⁸) | Google TPU | Reported with a fix proposal ([jax-ml/jax#43000](https://github.com/jax-ml/jax/issues/43000)) |
+| Large matrix products run at lower precision by default: FP32 products multiply BF16 operands (8 significant bits) and 16-bit products also keep only 8. Small products are unaffected, so small tests look fine | Google TPU | Platform default, not a defect; `precision="highest"` restores full precision in JAX, and PyTorch exposes the switch for FP32 |
 | A matrix product counts one extra term after a longer product | PyTorch on Apple GPU | Vendor-known ([PyTorch #195163](https://github.com/pytorch/pytorch/issues/195163)) |
 
 ### Roadmap and collaboration
