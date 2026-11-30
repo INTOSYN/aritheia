@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use Aritheia in research, please cite the paper below."
+title: "Aritheia"
+version: "0.1.0"
+type: software
+license: Apache-2.0
+authors:
+  - name: "INTOSYN"
+url: "https://github.com/INTOSYN/aritheia"
+date-released: 2026-11-30
+repository-code: "https://github.com/INTOSYN/aritheia"
+preferred-citation:
+  type: article
+  title: "From Tool State to Scientific Action: Auditing Decision Provenance in Biomedical Research Agents"
+  authors:
+    - family-names: "Yi"
+      given-names: "Xingyu"
+    - family-names: "Zhang"
+      given-names: "Xinya"
+    - family-names: "Zhou"
+      given-names: "Yunshen"
+    - family-names: "Bao"
+      given-names: "Haoyu"
+  year: 2026
+  journal: "arXiv preprint arXiv:2611.01527"
+  doi: "10.48550/arXiv.2611.01527"
+  url: "https://arxiv.org/abs/2611.01527"

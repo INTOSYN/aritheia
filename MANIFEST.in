@@ -1,0 +1,15 @@
+# Source distribution for PyPI: the installable package and its license files.
+# Tests, experimental scripts, installers, maintainer notes and private files stay out.
+include LICENSE PYPI.md CITATION.cff pyproject.toml
+prune docs
+graft src
+graft examples
+prune tests
+prune experimental
+prune scripts
+prune dist
+prune build
+# The README stays in the repository only; the packages carry the short PYPI.md.
+exclude README.md README.zh-CN.md CHANGELOG.md PRIVACY.md SECURITY.md
+exclude CONTRIBUTING.md config.example.json install-linux.sh install-windows.ps1 .gitignore
+global-exclude *.py[cod] __pycache__ *.private.* *.key *.pem .env* .DS_Store

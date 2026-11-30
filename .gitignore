@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.DS_Store
+.env*
+*.part
+*.key
+*.pem
+*.fernet
+*.private.*
+*.asset.zip

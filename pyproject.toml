@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "aritheia"
+dynamic = ["version"]  # from agrel_public.__version__
+description = "A computational integrity framework for AI infrastructure: exact checks for silent numerical errors on accelerators"
+# The PyPI page shows this short text; the full README lives in the repository and can change without a release.
+readme = {file = "PYPI.md", content-type = "text/markdown"}
+# PEP 639: the SPDX expression below is what PyPI shows as the license. setuptools >= 77 rejects
+# "License ::" classifiers next to it, so none is listed.
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+# author and copyright holder
+authors = [{name = "INTOSYN"}]
+keywords = ["gpu", "nvidia", "cuda", "pytorch", "silent data corruption", "numerical verification", "reliability", "tensor cores"]
+# PyTorch is a regular dependency without a version range: a PyTorch already installed, of any version, satisfies it,
+# so pip never replaces it; on a machine without PyTorch, pip installs the standard build with Aritheia.
+# ml_dtypes: exact host rounding to bf16/fp8 for narrow_roundtrip, excess_precision and t10_narrow_roundtrip. Wheels
+# exist for Linux x86_64/aarch64, macOS universal2 and Windows amd64/arm64 (CPython 3.10+).
+dependencies = ["cryptography>=41", "numpy>=1.24", "ml_dtypes>=0.5", "torch"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: System :: Hardware",
+    "Topic :: Software Development :: Testing",
+]
+[project.urls]
+Homepage = "https://github.com/INTOSYN/aritheia"
+Repository = "https://github.com/INTOSYN/aritheia"
+Issues = "https://github.com/INTOSYN/aritheia/issues"
+Changelog = "https://github.com/INTOSYN/aritheia/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/INTOSYN/aritheia/blob/main/docs/MATH_AND_EVIDENCE.md"
+[project.optional-dependencies]
+test = ["pytest>=8"]
+# Optional JAX backend for `aritheia ops`, `stack-check --backend jax` and `soak --backend jax`.
+# For TPU install JAX with libtpu as described in the JAX installation guide (e.g. "jax[tpu]").
+jax = ["jax>=0.4.30"]
+# Optional Apple MLX backend for `ops`, `soak` and `stack-check --backend mlx`, Apple silicon only.
+mlx = ["mlx>=0.31; platform_system == 'Darwin' and platform_machine == 'arm64'"]
+[project.scripts]
+aritheia = "agrel_public.cli:main"
+# Compatibility alias for scripts written for earlier releases (distribution "computeproof").
+computeproof = "agrel_public.cli:main"
+[tool.setuptools.dynamic]
+version = {attr = "agrel_public.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.setuptools.package-data]
+agrel_public = ["assets/*.json", "assets/native/*", "assets/native/source/*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
