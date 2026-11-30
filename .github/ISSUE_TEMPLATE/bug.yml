@@ -1,0 +1,47 @@
+name: Report a bug in Aritheia
+description: A crash, a wrong verdict, a confusing message, or an install problem in Aritheia itself
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: aritheia run --profile quick --device cuda:0
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      description: The last lines of the terminal output. Remove host names or paths you do not want to share.
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `aritheia doctor`, or the Aritheia version, Python version, operating system, accelerator, driver and framework versions
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - Crash or traceback
+        - A healthy system reported as wrong (false alarm)
+        - A real error that was not reported
+        - Wrong attribution or exit code
+        - Installation or packaging
+        - Message or report is unclear
+        - Other
+    validations:
+      required: true
