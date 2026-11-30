@@ -40,11 +40,9 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 [project.urls]
-Homepage = "https://github.com/INTOSYN/aritheia"
+Homepage = "http://www.aritheia.com/"
 Repository = "https://github.com/INTOSYN/aritheia"
 Issues = "https://github.com/INTOSYN/aritheia/issues"
-Changelog = "https://github.com/INTOSYN/aritheia/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/INTOSYN/aritheia/blob/main/docs/MATH_AND_EVIDENCE.md"
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # Optional JAX backend for `aritheia ops`, `stack-check --backend jax` and `soak --backend jax`.

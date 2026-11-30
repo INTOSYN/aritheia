@@ -155,7 +155,7 @@ def test_help_line_follows_the_exit_code(tmp_path, status, shown):
     report = {"status": status, "steps": [], "profile": "quick", "device": "cpu", "statement": "s", "_next_steps": lines}
     RPF._html(report, tmp_path / "run.html")
     assert (RPF.HELP_LINE in (tmp_path / "run.html").read_text(encoding="utf-8")) is shown
-    assert "github.com/INTOSYN/aritheia/issues" in RPF.HELP_LINE and "contact@intosyn.com" in RPF.HELP_LINE
+    assert "github.com/INTOSYN/aritheia/issues" in RPF.HELP_LINE and "levi@aritheia.com" in RPF.HELP_LINE
 
 
 @pytest.mark.parametrize("codes,shown", [({"soak": 1}, True), ({"soak": 2}, True), ({}, False), ({"soak": 3}, False)])

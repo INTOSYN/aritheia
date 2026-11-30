@@ -208,7 +208,7 @@ def _report_status(folder):
 
 
 HELP_LINE = ("Need help? Zip this output folder and open an issue at https://github.com/INTOSYN/aritheia/issues, or email "
-             "it to contact@intosyn.com if it should stay private. The folder records the device model, software versions and "
+             "it to levi@aritheia.com if it should stay private. The folder records the device model, software versions and "
              "the failing cases.")
 
 
