@@ -35,8 +35,7 @@ def test_main_help_is_grouped_and_short():
     for name in HIDDEN:
         assert not re.search(rf"^\s+{re.escape(name)}\s", text, re.M), name
     # The release wording
-    assert ("This release makes no network connection at all. Connecting to the Aritheia Reliability Database is in "
-            "private beta.") in text and "--telemetry" not in text
+    assert "This release makes no network connection at all." in text and "--telemetry" not in text
     assert not re.search(r"\brc\d+\b", text) and len(text.splitlines()) <= 30
 
 
@@ -57,6 +56,16 @@ def test_no_release_numbers_or_outdated_tpu_text_in_any_help():
         text = sp.format_help()
         assert not re.search(r"\brc\d+\b", text), (name, re.findall(r".{30}\brc\d+\b.{10}", text))
         assert "use the JAX commands directly" not in text, name
+
+
+def test_run_help_is_short():
+    raw = _subparsers()["run"].format_help()
+    text = " ".join(raw.split())
+    for word in ("quick ", "standard ", "full ", "Exit code: 0 no anomaly observed", "https://www.aritheia.com/", "--backend jax --device tpu",
+                 "tpu with the native TorchTPU backend"):
+        assert word in text, word
+    assert "budget about 4 minutes" in text and "estimated about" in text and "min on an NVIDIA GPU" in text and "min on other devices" in text
+    assert raw.split("options:")[0].count("\n") <= 20
 
 
 def test_run_defaults():

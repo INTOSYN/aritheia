@@ -45,7 +45,7 @@ import subprocess
 
 from agrel_public import cli
 
-NO_EN = "This release makes no network connection at all. Connecting to the Aritheia Reliability Database is in private beta."
+NO_EN = "This release makes no network connection at all."
 NO_ZH = "当前版本完全不联网。接入 Aritheia 可靠性数据库的功能还在内测中。"
 
 

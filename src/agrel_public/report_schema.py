@@ -1,7 +1,7 @@
 # Copyright 2026 INTOSYN
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE and NOTICE files.
-"""report.json schema versions and documented fields. docs/REPORT_FORMAT.md describes every field listed here;
+"""report.json schema versions and documented fields. The report-format documentation describes every field listed here;
 a test checks that the documentation and the reports written by the commands agree with these lists.
 
 Versioning: the schema id (`aritheia.ops.v1`) carries the major version. `schema_version` is "<major>.<minor>": the minor

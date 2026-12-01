@@ -1,7 +1,7 @@
 # Copyright 2026 INTOSYN
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0; see the LICENSE and NOTICE files.
-"""Known software-stack issues: recognise a failure that matches an entry of docs/KNOWN_SOFTWARE_STACK_ISSUES.md.
+"""Known software-stack issues: recognise a failure that matches a registered entry.
 
 The rule is conservative. A failure is classified as KNOWN_SOFTWARE_STACK_ISSUE only when EVERY condition of one
 registered entry holds; anything else stays a result error. This is not a waiver list:
@@ -25,7 +25,7 @@ KNOWN = "KNOWN_SOFTWARE_STACK_ISSUE"
 
 ENTRIES = {
     "KNOWN-1": {
-        "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §1",
+        "section": "https://www.aritheia.com/",
         "title": "Apple Accelerate single-precision sgemv/sgemm with beta = 0 reads the output buffer",
         "summary": "Apple Accelerate computes 0 × the old output for the trailing rows when beta = 0, so a NaN left in freed "
                    "memory comes back as NaN (FP32 and the CPU FP8 path, which computes through FP32 BLAS).",
@@ -41,7 +41,7 @@ ENTRIES = {
                   "affected. Not worked around by Aritheia.",
     },
     "KNOWN-7a": {
-        "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §7a",
+        "section": "https://www.aritheia.com/",
         "title": "MLX integer floor division rounds toward zero",
         "summary": "mx.floor_divide on int32/int64 returns the truncated quotient when the operands have opposite signs "
                    "and do not divide evenly (-7 // 2 = -3).",
@@ -57,7 +57,7 @@ ENTRIES = {
 # ------------------------------------------------------------------ precision below declared (platform measurement rows)
 PLATFORM_ENTRIES = {
     "KNOWN-7c": {
-        "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §7c",
+        "section": "https://www.aritheia.com/",
         "title": "MLX on the CPU device: BF16/FP16 matrix multiply accumulates at half precision (Apple Accelerate BNNS)",
         "summary": "BNNS keeps the running sum between contraction segments in the half format; the result is computed less "
                    "precisely than an FP32-accumulated product, and no setting changes it.",
@@ -66,7 +66,7 @@ PLATFORM_ENTRIES = {
         "intermittent": False,
     },
     "KNOWN-7d": {
-        "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §7d",
+        "section": "https://www.aritheia.com/",
         "title": "MLX on the CPU device: float64 convolution computes in float32",
         "summary": "conv1d/conv2d/conv_general with float64 inputs return float64 arrays computed with float32 multiplies "
                    "(cblas_sgemm); the results are labelled float64 but have single precision, and no setting changes it.",
@@ -390,7 +390,7 @@ def _match_7cd(op_name, params, outputs, expected):
 
 # ------------------------------------------------------------------ KNOWN-7e: a crash, checked in a separate process
 ENTRIES["KNOWN-7e"] = {
-    "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §7e",
+    "section": "https://www.aritheia.com/",
     "title": "MLX on the CPU device: some BF16 matrix products end the process abnormally",
     "summary": "process terminated abnormally; case skipped. The case is consistent with this entry's category (MLX, CPU "
                "device, BF16 matrix product); the trigger is not described here until it is fixed.",
@@ -409,7 +409,7 @@ ENTRIES["KNOWN-7e"] = {
 # the product without its last j terms), the CPU right, and a deterministic reproduction on this device with the failing
 # case's own shape and layouts; otherwise a result error.
 ENTRIES["KNOWN-8"] = {
-    "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §8",
+    "section": "https://www.aritheia.com/",
     "title": "cuBLAS split-K defect (NVIDIA CUB-6580689): BF16/FP16 matrix products lose terms at the end of the contraction for some K",
     "summary": "cublasLtMatmul may return wrong results with split-K when the split count does not divide K and the integer "
                "quotient is a multiple of the stage size (algorithm configuration 66; compute capability 9.0, 10.x, 11.x): one "
@@ -513,7 +513,7 @@ def reproduce_tail_drop(torch, device, path, m, k, n, layout_a="contiguous", lay
 # trigger must reproduce on this device (reproduce_complex_trig), every repeat must fail bitwise the same and the CPU must
 # be right.
 ENTRIES["KNOWN-9"] = {
-    "section": "docs/KNOWN_SOFTWARE_STACK_ISSUES.md §9",
+    "section": "https://www.aritheia.com/",
     "title": "XLA:TPU: complex tan returns NaN or 0 for |Im z| > 44.36 and complex tanh returns 0 for |Re z| in [43.67, 44.36]",
     "summary": "a published defect (arXiv:2611.00624, Listing 1, bug1_complex_trig), not yet fixed in the version you run: "
                "complex64 tan(x + yi) is NaN (measured: 0 just above the threshold, NaN further up) instead of about i*sign(y), "

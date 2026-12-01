@@ -4,7 +4,7 @@
 
 The shape range reaches the built-in matmul's (m, k, n up to 4096) and the tile can be 0 (no blocking, one product);
 the small tiles stay (the tile splits only k). A size-dependent hardware fault can stay unseen on small products, so the
-range includes large ones. See docs/OPERATORS.md, "Which shape range can find a fault".
+range includes large ones. See https://www.aritheia.com/
 """
 import numpy as np
 

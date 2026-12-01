@@ -72,7 +72,7 @@ Results:
   export        write a run's results to a local JSON file (nothing is sent)
   reference     list or verify the bundled exact references"""
 
-NO_NETWORK = "This release makes no network connection at all. Connecting to the Aritheia Reliability Database is in private beta."
+NO_NETWORK = "This release makes no network connection at all."
 MAIN_EPILOG = (NO_NETWORK + "\n"  # --offline and --telemetry are still accepted, but no longer shown
                "Options of one command: aritheia <command> --help")
 
@@ -142,7 +142,7 @@ def parser():
                                    "exact answer is computed on the host with int64 arithmetic; the bundled reference is not used. "
                                    "No research upload and no network activity. cpu/mps runs are software-stack checks only. "
                                    "Exit codes: 1 anomaly, 2 incomplete, 3 only failures matching a known software-stack issue "
-                                   "(docs/KNOWN_SOFTWARE_STACK_ISSUES.md, every registered condition and its evidence rule met; "
+                                   "(listed at https://www.aritheia.com/, every registered condition and its evidence rule met; "
                                    "with any unexplained error the code is 1), 0 no anomaly observed.")
     s.add_argument("--device", default=None, help="torch default: chosen like `aritheia run` (cuda:0, else mps, else cpu); required with --backend jax or mlx. One device: cuda:N, or cpu / mps / any other PyTorch device name "
                                                      "(passed through, e.g. tpu) for a software-stack check; with --backend jax "
@@ -178,7 +178,7 @@ def parser():
                                    "recorded seed (random); failures are shrunk to a minimal shape and attributed. "
                                    "No research upload, no network. Exit codes: 1 anomaly or needs attention, 2 "
                                    "incomplete, 3 only failures or platform rows matching a known software-stack issue "
-                                   "(docs/KNOWN_SOFTWARE_STACK_ISSUES.md, every registered condition and its evidence rule "
+                                   "(listed at https://www.aritheia.com/, every registered condition and its evidence rule "
                                    "met; with any unexplained error the code is 1), 0 no anomaly observed.")
     s.add_argument("--backend", choices=["torch", "jax", "mlx"], default="torch",
                    help="torch (default), jax or mlx (Apple MLX; optional extra 'aritheia[mlx]')")
@@ -252,7 +252,7 @@ def parser():
                                    "publisher and bound to this attention report, device, platform and Python ABI. Download, "
                                    "execution and upload of results each need their own explicit confirmation. Without a "
                                    "matching package only the open-source checks run; declining or lacking a package says "
-                                   "nothing about the card. See docs/OPEN_SOURCE_BOUNDARY.md.")
+                                   "nothing about the card. See https://www.aritheia.com/")
     s.add_argument("action", choices=["fetch","preview-download","download","preview","run","preview-result","upload-result"])
     s.add_argument("run_dir", type=Path); add_config(s)
     s.add_argument("--case", dest="case_file", type=Path)
@@ -1049,7 +1049,7 @@ def status_exit_code(status):
 
 
 def display_known_issues(groups, say=None):
-    """Each matched entry of docs/KNOWN_SOFTWARE_STACK_ISSUES.md, with its count, versions and first example."""
+    """Each matched known-issue entry, with its count, versions and first example."""
     say = say or globals()["say"]
     for entry, g in (groups or {}).items():
         f = g.get("first", {})

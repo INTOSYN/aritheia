@@ -14,7 +14,7 @@ separate commands.
   full      standard plus the rounding and linear-algebra suites, and a longer soak (default 40 minutes, --soak-duration).
 
 What a pass means, for every profile: no anomaly was observed on these paths and shapes in this time. A fault that shows
-up in a small fraction of rounds needs a longer run to be met (docs/PROFILES.md gives the probabilities).
+up in a small fraction of rounds needs a longer run to be met.
 """
 from __future__ import annotations
 
@@ -111,12 +111,12 @@ def run_description():
             "On an NVIDIA GPU the exact probes are `check`; on other devices `stack-check`.\n"
             "Exit code: 0 no anomaly observed, 1 anomaly or needs attention, 2 incomplete, 3 only known software-stack "
             "issues.\n"
-            "A pass holds only for the paths, shapes and time covered. Details: docs/PROFILES.md")
+            "A pass holds only for the paths, shapes and time covered. Details: https://www.aritheia.com/")
 
 
 MEANING = ("A pass means that no anomaly was observed on the listed paths and shapes during this run. It is not a statement "
            "that the device is fault-free: a fault that appears in a small fraction of rounds needs a longer run to be met "
-           "(see docs/PROFILES.md for the chance of meeting a fault of a given rate in N rounds).")
+           "(see https://www.aritheia.com/ for the chance of meeting a fault of a given rate in N rounds).")
 
 
 def steps(profile, device, soak_duration=None):
@@ -214,7 +214,7 @@ HELP_LINE = ("Need help? Zip this output folder and open an issue at https://git
 
 def next_steps(report, out):
     """'what to do next' lines for the end of a run, from the counts already in run.json and the steps' reports
-    (README "What to do next"; definitions in docs/REPORT_FORMAT.md). Text only: no new verdict."""
+    (README "What to do next"). Text only: no new verdict."""
     lines = []
     c = report.get("attribution_counts") or {}
     hw = (c.get("hardware_type") or 0) + (c.get("consistent_with_confirmed_hardware") or 0)
@@ -263,11 +263,11 @@ def next_steps(report, out):
         lines.append("Not complete: " + ", ".join(incomplete) + "; nothing is concluded for what did not run (see "
                      "those reports).")
     if status == "NO_ANOMALY_OBSERVED" and not lines:
-        longer = {"quick": "a longer run (--profile standard or full; docs/PROFILES.md)",  # By the profile run
-                  "standard": "a longer run (--profile full; docs/PROFILES.md)"}.get(report.get("profile"))
+        longer = {"quick": "a longer run (--profile standard or full; https://www.aritheia.com/)",  # By the profile run
+                  "standard": "a longer run (--profile full; https://www.aritheia.com/)"}.get(report.get("profile"))
         lines.append("No anomaly was observed. This holds only for the paths, shapes and time this run covered; a rare "
                      + (f"fault needs {longer}." if longer else
-                        "fault needs a longer soak (--soak-duration, e.g. 2h; docs/PROFILES.md)."))
+                        "fault needs a longer soak (--soak-duration, e.g. 2h; https://www.aritheia.com/)."))
     if report.get("status") in ("NUMERICAL_ANOMALY_DETECTED", "NEEDS_ATTENTION", "INCOMPLETE"):  # exit code 1 or 2
         lines.append(HELP_LINE)
     lines.append(f"Full report for a browser: {Path(out) / 'run.html'}")

@@ -6,7 +6,7 @@
 Defaults are unchanged: nothing is uploaded by default, --offline wins, an unattended run without a
 saved choice uploads nothing, and software-stack runs (CPU, MPS, JAX) are never uploaded. Every record
 is built from whitelisted fields only (FIELDS below, the single definition the documentation in
-docs/UPLOADS.md and the receiving server mirror), checked here before it is written or sent, and
+the uploads guide and the receiving server mirror), checked here before it is written or sent, and
 written to <run>/contribution/ for preview before any upload. The device identifier is the existing
 installation-scoped HMAC pseudonym (telemetry.device_hash, domain computeproof-device-v1).
 """

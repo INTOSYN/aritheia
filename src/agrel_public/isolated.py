@@ -10,7 +10,7 @@ abnormally; case skipped") and the next case starts a new separate process, so t
 trial fails in another way (an exception, a time-out) runs here as usual, and that run reports what happens.
 
 How a skipped case is counted: on the MLX CPU device, a skipped BF16 matrix product is reported as consistent with the
-known software-stack issue KNOWN-7e (the category docs/KNOWN_SOFTWARE_STACK_ISSUES.md §7e names); any other skipped
+known software-stack issue KNOWN-7e; any other skipped
 case is a runtime error, so the run is incomplete."""
 from __future__ import annotations
 
