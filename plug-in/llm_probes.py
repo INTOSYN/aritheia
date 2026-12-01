@@ -1,0 +1,90 @@
+import numpy as np
+
+from aritheia.operators import Axes, Case, Operator
+
+import llm_kernels
+
+
+def path_dtype(torch, params):
+    return {"fp16": torch.float16, "bf16": torch.bfloat16, "fp32": torch.float32, "fp64": torch.float64}[params["dtype"]]
+
+
+def window_case(params, rng):
+    length = params["length"]
+    shape = (1, 1, length, 8)
+    query = np.zeros(shape, dtype=np.float32)
+    key = rng.choice([-1, 1], size=shape).astype(np.float32)
+    value = rng.randint(-16, 17, size=shape)
+    expected = value.astype(np.float64)
+    expected[:, :, 1:] = (value[:, :, :-1] + value[:, :, 1:]) / 2
+    return Case((query, key, value.astype(np.float32)), (expected,), requires={"operand_bits": 6, "max_partial_sum": 32})
+
+
+def window_impl(params, ctx):
+    dtype = path_dtype(ctx.torch, params)
+    return lambda query, key, value: llm_kernels.window_sdpa(ctx.torch, query.to(dtype), key.to(dtype), value.to(dtype))
+
+
+def page_case(params, rng):
+    length, page = params["length"], params["page"]
+    count = (length + page - 1) // page
+    logical = (np.arange(length, dtype=np.int64)[:, None] * 4 + rng.permutation(4)).astype(np.float32)
+    table = np.roll(rng.permutation(count), 1).astype(np.int64) + 1
+    cache = np.full((count + 1, page, 4), -127, dtype=np.float32)
+    for position, row in enumerate(logical):
+        cache[table[position // page], position % page] = row
+    return Case((cache, table), (logical[-2:].copy(),), requires={"operand_bits": 10})
+
+
+def page_impl(params, ctx):
+    dtype = path_dtype(ctx.torch, params)
+    return lambda cache, table: llm_kernels.paged_tail(ctx.torch, cache.to(dtype), table, params["length"])
+
+
+def moe_case(params, rng):
+    count, inner = params["tokens"], params["inner"]
+    tokens = rng.choice([-1, 1], size=(count, inner))
+    weights = rng.choice([-1, 1], size=(4, inner, 7))
+    routes = rng.permutation(np.resize([2, 0, 2, 1], count)).astype(np.int64)
+    expected = np.stack([row @ weights[expert] for row, expert in zip(tokens, routes)])
+    return Case((tokens.astype(np.float32), weights.astype(np.float32), routes), (expected,),
+                requires={"operand_bits": 1, "max_partial_sum": inner})
+
+
+def moe_impl(params, ctx):
+    dtype = path_dtype(ctx.torch, params)
+    return lambda tokens, weights, routes: llm_kernels.grouped_gemm(ctx.torch, tokens.to(dtype), weights.to(dtype), routes)
+
+
+def int4_case(params, rng):
+    width, group = params["width"], params["group"]
+    rows = params.get("rows", 3)
+    codes = rng.randint(-8, 8, size=(rows, width))
+    codes[:, 0] = np.resize([-8, 0, 7], rows)
+    scales = rng.choice([0.25, 0.5, 1, 2], size=(rows, (width + group - 1) // group)).astype(np.float32)
+    packed = np.full((rows, (width + 1) // 2), 0xA0, dtype=np.uint8)
+    expected = np.empty((rows, width), dtype=np.float64)
+    for column in range(width):
+        shift = 4 * (column % 2)
+        packed[:, column // 2] &= 255 ^ (15 << shift)
+        packed[:, column // 2] |= ((codes[:, column] & 15) << shift).astype(np.uint8)
+        expected[:, column] = codes[:, column] * scales[:, column // group]
+    return Case((packed, scales), (expected,), requires={"operand_bits": 4})
+
+
+def int4_impl(params, ctx):
+    dtype = path_dtype(ctx.torch, params)
+    return lambda packed, scales: llm_kernels.int4_dequant(ctx.torch, packed, scales.to(dtype), params["width"], params["group"])
+
+
+def probe(name, axes, make, impl, description):
+    return Operator(name=name, shapes=axes, make=make, torch=impl, description=description,
+                    dtypes=("fp32", "fp16"), modes=("eager",), kernel_files=("llm_kernels.py", "llm_probes.py"))
+
+
+PROBES = (
+    probe("llm_window_sdpa", Axes(numeric={"length": (1, 65)}), window_case, window_impl, "Two-position causal window, equal logits"),
+    probe("llm_paged_kv_tail", Axes(numeric={"length": (1, 65)}, categorical={"page": [4, 8, 16]}), page_case, page_impl, "Last two logical KV rows through a physical page table"),
+    probe("llm_moe_grouped_gemm", Axes(numeric={"tokens": (1, 33), "inner": (1, 65)}), moe_case, moe_impl, "Token-routed expert GEMMs with an empty expert"),
+    probe("llm_int4_dequant", Axes(numeric={"width": (1, 65)}, categorical={"group": [4, 8, 16]}), int4_case, int4_impl, "Packed signed INT4 with per-row group scales"),
+)
