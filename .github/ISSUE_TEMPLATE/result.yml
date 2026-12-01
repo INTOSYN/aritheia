@@ -1,6 +1,6 @@
 name: Report a result
 description: Share what a run found on your accelerator and software stack, clean or not
-title: "[result] <accelerator> / <framework and library versions>"
+title: "[Result] <accelerator> / <framework and library versions>"
 labels: ["result"]
 body:
   - type: dropdown

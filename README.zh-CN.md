@@ -2,7 +2,7 @@
 
 **面向 AI Infra 的计算完整性框架。** 开源，Apache-2.0。
 
-[官网](https://www.aritheia.com/) · [研究项目页](https://intosyn.github.io/BioAgent-DF/) · [English](https://github.com/INTOSYN/aritheia/blob/main/README.md) | **简体中文**
+[官网](https://www.aritheia.com/) · [研究项目页](https://intosyn.github.io/BioAgent-DF/) · [算子模板](https://github.com/INTOSYN/aritheia/blob/main/plug-in/README.zh-CN.md) · [English](https://github.com/INTOSYN/aritheia/blob/main/README.md) | **简体中文**
 
 Aritheia 检测、诊断加速器上的静默数值错误，并告诉你如何修复。它用零容差的精确探针检查加速器的计算结果，判断错误来自硬件、软件库或编译器，还是精度设置，并给出修复办法：软件缺陷给出升级命令，精度问题给出对应设置，硬件级修复正在内测。自己的算子可以通过 `--plugin` 接入，走同样的检测和归因。一次检查只需几分钟。
 
@@ -171,7 +171,19 @@ aritheia.register_operator(Operator(
 aritheia ops --plugin my_ops.py --device cuda:0
 ```
 
-出错后自动收缩到最小失败形状，并把触发条件归纳成一条可读规则。`examples/` 里有可运行的示例。
+出错后自动收缩到最小失败形状，并把触发条件归纳成一条可读规则；离线回放时加载同一个插件：`aritheia replay --plugin my_ops.py <失败目录>`。`examples/` 里有可运行的示例。
+
+### 算子模板
+
+仓库的 [`plug-in`](https://github.com/INTOSYN/aritheia/tree/main/plug-in) 目录提供现成的模板：滑窗 Attention、分页 KV Cache 读取、MoE 分组 GEMM 和 INT4 反量化，另有一个脚本，先验证候选实现的正确性，再评估其性能。从 GitHub 只获取这个目录并运行：
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/INTOSYN/aritheia
+cd aritheia && git sparse-checkout set plug-in && cd plug-in
+aritheia ops --plugin ./llm_plugin.py --ops user --device cuda:0
+```
+
+把 `llm_kernels.py` 里的函数换成自己的实现，参考结果保持不变。详见 [plug-in/README.zh-CN.md](https://github.com/INTOSYN/aritheia/blob/main/plug-in/README.zh-CN.md) 和 https://www.aritheia.com/plug-in/。
 
 ## 实测结果
 
@@ -235,7 +247,7 @@ Aritheia 看的是 AI 任务所依赖的整个栈：加速器、驱动与运行�
 - **报告一次结果。** 运行结束后，`aritheia export <文件夹>` 会写出一份白名单摘要：加速器型号、软件版本、各 class 的计数。把它附在[新 issue](https://github.com/INTOSYN/aritheia/issues/new/choose) 里即可。在一个还没人报告过的组合上跑出干净结果，和报出一个失败同样有用。
 - **报告软件库、编译器或框架的缺陷。** 附上最小失败形状和 Aritheia 给出的触发规则；运行目录可以离线回放。
 - **贡献一项检查。** 用 `--plugin` 写的算子检查可以作为示例提交。
-- **提问和交流。** 报告怎么读、某个软件栈组合的情况，欢迎到 [Discussions](https://github.com/INTOSYN/aritheia/discussions) 讨论。
+- **提问和交流。** 报告怎么读、某个软件栈组合的情况，以及对新检查或新功能的建议，欢迎到 [Discussions](https://github.com/INTOSYN/aritheia/discussions) 讨论。
 
 ### 获取帮助
 

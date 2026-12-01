@@ -1,6 +1,6 @@
 name: Report a bug in Aritheia
 description: A crash, a wrong verdict, a confusing message, or an install problem in Aritheia itself
-title: "[bug] "
+title: "[Bug] "
 labels: ["bug"]
 body:
   - type: textarea

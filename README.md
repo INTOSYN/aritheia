@@ -2,7 +2,7 @@
 
 **A computational integrity framework for AI infrastructure.** Open source, Apache-2.0.
 
-[Website](https://www.aritheia.com/) · [Research project page](https://intosyn.github.io/BioAgent-DF/) · **English** | [简体中文](https://github.com/INTOSYN/aritheia/blob/main/README.zh-CN.md)
+[Website](https://www.aritheia.com/) · [Research project page](https://intosyn.github.io/BioAgent-DF/) · [Operator templates](https://github.com/INTOSYN/aritheia/tree/main/plug-in) · **English** | [简体中文](https://github.com/INTOSYN/aritheia/blob/main/README.zh-CN.md)
 
 Aritheia detects and diagnoses silent numerical errors on accelerators and tells you how to fix them. It checks accelerator results against exact answers with zero tolerance, determines whether an error comes from the hardware, a library or compiler, or a precision setting, and gives the fix: an upgrade command for a software defect, the setting for a precision issue, and hardware-level repair in private beta. Your own operators plug in with `--plugin` and go through the same checks and attribution. A run takes a few minutes.
 
@@ -171,7 +171,19 @@ aritheia.register_operator(Operator(
 aritheia ops --plugin my_ops.py --device cuda:0
 ```
 
-A failure is shrunk to a minimal failing shape and its trigger is written out as a rule. Runnable examples are in `examples/`.
+A failure is shrunk to a minimal failing shape and its trigger is written out as a rule; replay it offline with `aritheia replay --plugin my_ops.py <failure folder>`. Runnable examples are in `examples/`.
+
+### Operator templates
+
+Ready-made templates live in the repository's [`plug-in`](https://github.com/INTOSYN/aritheia/tree/main/plug-in) folder: sliding-window attention, paged KV-cache read, MoE grouped GEMM and INT4 dequantisation, plus a script that verifies a candidate implementation and then benchmarks it. Fetch only that folder from GitHub and run:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/INTOSYN/aritheia
+cd aritheia && git sparse-checkout set plug-in && cd plug-in
+aritheia ops --plugin ./llm_plugin.py --ops user --device cuda:0
+```
+
+Replace the functions in `llm_kernels.py` with your own implementations and keep the references. Details: [plug-in/README.md](https://github.com/INTOSYN/aritheia/blob/main/plug-in/README.md) and https://www.aritheia.com/plug-in/.
 
 ## Measured results
 
@@ -235,7 +247,7 @@ Aritheia looks at the whole stack an AI workload runs on: the accelerator, its d
 - **Report a result.** After a run, `aritheia export <folder>` writes a whitelisted summary: accelerator model, software versions, and the counts in each class. Attach it to a [new issue](https://github.com/INTOSYN/aritheia/issues/new/choose). A clean run on a combination nobody has reported is as useful as a failure.
 - **Report a defect in a library, compiler or framework.** Include the minimal failing shape and the rule that Aritheia prints for it; the run folder replays offline.
 - **Add a check.** Operators you write with `--plugin` can be contributed as examples.
-- **Questions and discussion.** Questions about reading a report or about a particular stack go to [Discussions](https://github.com/INTOSYN/aritheia/discussions).
+- **Questions and discussion.** Questions about reading a report or about a particular stack, and suggestions for new checks or features, go to [Discussions](https://github.com/INTOSYN/aritheia/discussions).
 
 ### Getting help
 
