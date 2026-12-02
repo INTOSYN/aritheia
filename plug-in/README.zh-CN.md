@@ -47,6 +47,8 @@ python -m aritheia ops --device cuda:0 --suite rounding --ops rb_training,rc_sel
 
 默认数据类型为 FP32 和 FP16，可配置：在 `llm_probes.py` 的 `dtypes` 中加入 BF16、FP64 等受支持的类型，同一批形状会在每种类型上各运行一次；无法精确表示参考结果的类型自动标记为不适用。
 
+每个模板有两档数值。小数值在 FP16 下同样精确，同一批用例也验证 FP16 路径。宽数值需要 15 到 23 位有效位，FP32 实现内部若改用 FP16 或 BF16 计算，将无法通过验证。
+
 | 算子名 | 被测路径 | 精确参考结果 |
 | --- | --- | --- |
 | `llm_window_sdpa` | 因果窗口宽度为 2 的 scaled dot-product attention，序列长度 1 到 65 | Query 置零后，掩码允许访问的位置注意力分数相等：首行输出与第一个 value 向量一致，其余各行精确等于相邻两个整数向量的均值。覆盖掩码方向与序列首尾。 |
@@ -76,7 +78,7 @@ python int4_oracle.py --device cuda --candidate compiled --rows 16384 --repeats 
 
 **exit code。** 0 表示完成，1 表示未通过正确性验证，2 表示运行或配置错误。
 
-在 RTX series GPU（compute capability 8.6）、PyTorch 2.13.0 上的实测：四个模板的 116 个用例全部通过；自带反例在形状 `[3, 1, 8]`、seed 17 处未通过验证；`torch.compile` 候选在大规模输入下 26 个用例全部通过。五次独立运行中，reward（汇总加速比）的最大值与最小值相差不到 1%；单次调用延迟的范围见下表：
+在 RTX series GPU（compute capability 8.6）、PyTorch 2.13.0 上的实测：四个模板的 109 个适用用例全部通过（11 个宽数值用例不适用于 FP16）；自带反例在形状 `[3, 1, 8]`、seed 17 处未通过验证；`torch.compile` 候选在大规模输入下 26 个用例全部通过。五次独立运行中，reward（汇总加速比）的最大值与最小值相差不到 1%；单次调用延迟的范围见下表：
 
 | 权重规模（行 × 宽） | 基线单次调用（中位数） | 候选单次调用（中位数） | 5 次运行的 reward |
 | --- | --- | --- | --- |

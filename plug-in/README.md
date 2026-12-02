@@ -47,6 +47,8 @@ Each template constructs inputs whose reference output is exactly representable,
 
 The default data types are FP32 and FP16, and they are configurable: add BF16, FP64 or another supported type to `dtypes` in `llm_probes.py` and the same shapes run on each of them. A type that cannot represent the reference exactly is marked not applicable automatically.
 
+Every template runs with two value ranges. The small values are exact in FP16 as well, so the same cases verify the FP16 path. The wide values need 15 to 23 significand bits, so an FP32 implementation that computes in FP16 or BF16 inside fails verification.
+
 | Operator | Path under test | Exact reference |
 | --- | --- | --- |
 | `llm_window_sdpa` | scaled dot-product attention with a causal window of two, sequence lengths 1 to 65 | With a zero query, the positions the mask allows have equal attention scores: the first output row matches the first value vector, and every other row is the exact mean of two neighbouring integer vectors. Covers the mask direction and both ends of the sequence. |
@@ -76,7 +78,7 @@ python int4_oracle.py --device cuda --candidate compiled --rows 16384 --repeats 
 
 **Exit codes.** 0 finished, 1 failed correctness verification, 2 runtime or configuration error.
 
-Measured on an RTX series GPU (compute capability 8.6) with PyTorch 2.13.0: the four templates pass all 116 cases, the bundled counter-example fails verification at shape `[3, 1, 8]` with seed 17, and the `torch.compile` candidate passes the 26 cases on large inputs. Across five independent runs at each size, the highest and the lowest reward (the aggregate speed-up) differ by less than 1%; the table gives the range of the per-call latency.
+Measured on an RTX series GPU (compute capability 8.6) with PyTorch 2.13.0: the four templates pass all 109 applicable cases (the 11 wide-value cases do not apply to FP16), the bundled counter-example fails verification at shape `[3, 1, 8]` with seed 17, and the `torch.compile` candidate passes the 26 cases on large inputs. Across five independent runs at each size, the highest and the lowest reward (the aggregate speed-up) differ by less than 1%; the table gives the range of the per-call latency.
 
 | Weights (rows × width) | Baseline, median per call | Candidate, median per call | Reward over five runs |
 | --- | --- | --- | --- |

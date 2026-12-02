@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 import torch
@@ -32,6 +34,31 @@ def test_bf16_in_process(name, axis, fixed, sizes):
                 assert_probe_exact(OPERATORS[name], params, seed=17)
         else:
             assert_probe_exact(OPERATORS[name], params, seed=17)
+
+
+@pytest.mark.parametrize("name,axis,fixed,sizes", BOUNDARIES)
+def test_wide_values(name, axis, fixed, sizes):
+    for size in sizes:
+        params = {**fixed, axis: size, "values": "wide"}
+        for seed in (7, 17):
+            assert_probe_exact(OPERATORS[name], {**params, "dtype": "fp32"}, seed=seed)
+        with pytest.raises(NotApplicable):
+            assert_probe_exact(OPERATORS[name], {**params, "dtype": "fp16"}, seed=17)
+
+
+@pytest.mark.parametrize("name,axis,fixed,sizes", BOUNDARIES)
+@pytest.mark.parametrize("narrow", [torch.float16, torch.bfloat16])
+def test_wide_values_reject_a_narrower_type_inside(name, axis, fixed, sizes, narrow):
+    operator = OPERATORS[name]
+    params = {**fixed, axis: sizes[-1], "values": "wide", "dtype": "fp32"}
+    inside = operator.torch(params, SimpleNamespace(torch=torch, device="cpu"))
+
+    def narrowed(*inputs):
+        inputs = [x.to(narrow) if x.is_floating_point() else x for x in inputs]
+        return inside(*inputs).to(narrow).to(torch.float32)
+
+    with pytest.raises(AssertionError, match=name):
+        assert_probe_exact(operator, params, seed=17, candidate=narrowed)
 
 
 def test_rejects_wrong_bf16_candidate():
