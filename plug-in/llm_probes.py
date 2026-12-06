@@ -17,13 +17,24 @@ def path_dtype(torch, params):
 
 def window_case(params, rng):
     length = params["length"]
+    weights = params.get("weights", "equal")
     shape = (1, 1, length, 8)
     query = np.zeros(shape, dtype=np.float32)
     key = rng.choice([-1, 1], size=shape).astype(np.float32)
     limit = 2**21 if wide(params) else 16
     value = rng.randint(-limit, limit + 1, size=shape)
     expected = value.astype(np.float64)
-    expected[:, :, 1:] = (value[:, :, :-1] + value[:, :, 1:]) / 2
+    if weights == "equal":
+        expected[:, :, 1:] = (value[:, :, :-1] + value[:, :, 1:]) / 2
+    else:
+        # The two scores of a row differ by more than 2,800, so in every floating-point type the
+        # weights are exactly 1 and 0 and the row equals one value vector. Each score has a single
+        # non-zero term, a power of two, so it needs one significand bit.
+        sign = np.where(np.arange(length) % 2 == 0, 1, -1).astype(np.float32)
+        key[0, 0, :, 0] = sign
+        query[0, 0, :, 0] = (-sign if weights == "previous" else sign) * 4096
+        if weights == "previous":
+            expected[:, :, 1:] = value[:, :, :-1]
     requires = {"operand_bits": 22, "accumulator_bits": 23} if wide(params) else {"operand_bits": 6, "max_partial_sum": 32}
     return Case((query, key, value.astype(np.float32)), (expected,), requires=requires)
 
@@ -98,7 +109,7 @@ def probe(name, axes, make, impl, description):
 
 
 PROBES = (
-    probe("llm_window_sdpa", Axes(numeric={"length": (1, 65)}, categorical={"values": ["small", "wide"]}), window_case, window_impl, "Two-position causal window, equal logits"),
+    probe("llm_window_sdpa", Axes(numeric={"length": (1, 65)}, categorical={"values": ["small", "wide"], "weights": ["equal", "previous", "current"]}), window_case, window_impl, "Two-position causal window with equal and one-sided weights"),
     probe("llm_paged_kv_tail", Axes(numeric={"length": (1, 65)}, categorical={"page": [4, 8, 16], "values": ["small", "wide"]}), page_case, page_impl, "Last two logical KV rows through a physical page table"),
     probe("llm_moe_grouped_gemm", Axes(numeric={"tokens": (1, 33), "inner": (1, 65)}, categorical={"values": ["small", "wide"]}), moe_case, moe_impl, "Token-routed expert GEMMs with an empty expert"),
     probe("llm_int4_dequant", Axes(numeric={"width": (1, 65)}, categorical={"group": [4, 8, 16], "values": ["small", "wide"]}), int4_case, int4_impl, "Packed signed INT4 with per-row group scales"),
