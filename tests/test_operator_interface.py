@@ -207,6 +207,28 @@ def test_user_declared_bounds_are_labelled_as_the_users(tmp_path, monkeypatch):
     assert U._internal_case(aritheia.operators.bound_case([np.ones(3, np.float32)], lambda x: x + x, "fp32")).bound_source == "derived"
 
 
+@pytest.mark.parametrize("fault", ["nonfinite", "shape"])
+def test_bound_cases_with_no_finite_ratio_are_reported(tmp_path, monkeypatch, fault):
+    from agrel_public import attribution as AT
+    monkeypatch.setattr(AT, "other_device", lambda name, dev: None)
+    name = "u_noratio_" + fault
+
+    def make(p, rng):
+        a = rng.randint(1, 9, p["n"]).astype(np.float32)
+        return Case((a,), (a.astype(np.float64) + 1.0,), compare="bound", radius=0.25)
+
+    def impl(p, ctx):  # right in float64 (the self-check); in fp32 the output is infinite or has the wrong shape
+        if p["dtype"] == "fp64":
+            return lambda a: a + 1.0
+        return (lambda a: a * float("inf")) if fault == "nonfinite" else (lambda a: (a + 1.0)[:0])
+    aritheia.register_operator(Operator(name=name, shapes=Axes(numeric={"n": (1, 9)}, base={"n": 4}), dtypes=("fp32",),
+                                        make=make, torch=impl))
+    s = R.run_ops({"suite": "exact", "ops": [name], "level": "quick", "platform_probe": False}, TorchBackend("cpu"),
+                  tmp_path, lambda e: None)
+    json.dumps(s, allow_nan=False)
+    assert s["user_failures"] and all("declared by the user" in f["detail"] for f in s["user_failures"])
+
+
 # ------------------------------------------------------------------ 5. record isolation
 # ------------------------------------------------------------------ PyTorch device passthrough through the real worker
 import subprocess  # noqa: E402

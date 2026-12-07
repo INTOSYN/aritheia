@@ -355,7 +355,7 @@ def run_case(backend, op, params, seed, mode, repeats=1):
             return {"verdict": NA if reason else ERROR, "detail": reason or f"{type(exc).__name__}: {' '.join(str(exc).split())[:300]}",
                     "desc": case.desc}, None
         verdict, detail, setting = judge(case, outputs, family_of(backend))
-        if getattr(case, "ratio", None) is not None:
+        if getattr(case, "ratio", None) is not None and np.isfinite(case.ratio):
             worst["max_ratio"] = max(worst.get("max_ratio", 0.0), case.ratio)
         if verdict != PASS:
             worst = {"verdict": verdict, "detail": detail, "desc": case.desc, "repeat": r, **extra,
