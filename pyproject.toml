@@ -14,21 +14,23 @@ license-files = ["LICENSE"]
 requires-python = ">=3.10"
 # author and copyright holder
 authors = [{name = "INTOSYN"}]
-keywords = ["gpu", "nvidia", "cuda", "pytorch", "silent data corruption", "numerical verification", "reliability", "tensor cores"]
+keywords = ["ai infrastructure", "computational integrity", "gpu", "tpu", "apple silicon", "nvidia", "cuda", "pytorch", "jax", "mlx", "silent data corruption", "numerical verification", "reliability", "tensor cores"]
 # PyTorch is a regular dependency without a version range: a PyTorch already installed, of any version, satisfies it,
 # so pip never replaces it; on a machine without PyTorch, pip installs the standard build with Aritheia.
 # ml_dtypes: exact host rounding to bf16/fp8 for narrow_roundtrip, excess_precision and t10_narrow_roundtrip. Wheels
 # exist for Linux x86_64/aarch64, macOS universal2 and Windows amd64/arm64 (CPython 3.10+).
 dependencies = ["cryptography>=41", "numpy>=1.24", "ml_dtypes>=0.5", "torch"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
+    "Environment :: GPU",
     "Environment :: GPU :: NVIDIA CUDA",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
